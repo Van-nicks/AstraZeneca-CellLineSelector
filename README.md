@@ -5,13 +5,19 @@ evidence behind each result. It combines expression, protein, mutation, copy-num
 and fusion evidence across roughly 2,100 cell lines. A RAG assistant supports result narration,
 methodology questions, and literature search.
 
+## My contributions
+
+I independently built the data-preprocessing pipeline, implemented the knowledge-graph and RAG
+components, and packaged and deployed the complete application on AWS. This included getting the
+frontend, graph-backed features, and NVIDIA-powered AI narration working together in the deployed
+application.
+
 ## Status and reproducibility
 
-The application was deployed to a university-provided AWS account. The frontend, knowledge-graph
-features, and NVIDIA-powered AI narration were working at the time. The account is no longer
-accessible, so there is no live demo and the historical deployment cannot currently be verified
-or operated. Deployment was performed through the university account; this repository does not
-contain verified infrastructure-as-code or a repeatable deployment workflow. See
+The AWS deployment used a university-provided account, which is no longer accessible. As a result,
+there is no live demo and I cannot currently inspect or operate the historical deployment. The
+deployment was completed using that account's AWS environment; this repository does not contain
+verified infrastructure-as-code or a repeatable deployment workflow. See
 [Historical deployment](docs/DEPLOYMENT.md).
 
 The public repository does **not** include the large source datasets. A fresh clone cannot run
