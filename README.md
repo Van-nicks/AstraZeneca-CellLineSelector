@@ -1,100 +1,87 @@
 # CellLineSelector
 
-A tool built for AstraZeneca that takes a researcher's genes of interest and hands back a short,
-ranked list of cancer cell lines to actually work with — along with the evidence behind every
-pick, so nobody has to take the ranking on faith.
+CellLineSelector ranks cancer cell lines for a researcher's genes of interest and shows the
+evidence behind each result. It combines expression, protein, mutation, copy-number, dependency,
+and fusion evidence across roughly 2,100 cell lines. A RAG assistant supports result narration,
+methodology questions, and literature search.
 
-Give it a set of genes you want included or excluded, and it walks through expression, protein,
-mutation, copy-number, dependency, and fusion evidence across ~2,100 cell lines, scores each
-candidate, and explains its reasoning in plain language. An AI assistant on top can narrate the
-result set, answer questions about the methodology, and pull supporting literature.
+## Status and reproducibility
 
-## Quick start
+The application was deployed to a university-provided AWS account. The frontend, knowledge-graph
+features, and NVIDIA-powered AI narration were working at the time. The account is no longer
+accessible, so there is no live demo and the historical deployment cannot currently be verified
+or operated. Deployment was performed through the university account; this repository does not
+contain verified infrastructure-as-code or a repeatable deployment workflow. See
+[Historical deployment](docs/DEPLOYMENT.md).
 
-The whole thing — preprocessing, scoring, backend, frontend — comes up with one command:
+The public repository does **not** include the large source datasets. A fresh clone cannot run
+the full preprocessing pipeline or application until the required files have been obtained from
+their original providers and placed under `data/raw/` and `data/augmented/`. Those directories
+are intentionally gitignored; do not commit dataset copies, generated tables, or credentials.
+See [Data sources and setup](docs/DATA_SOURCES.md) for the required filenames, upstream portals,
+and provenance caveats.
 
-```bash
-cp .env.example .env        # add your NVIDIA_API_KEY (used for the AI assistant features)
-docker compose up --build
-```
+## Quick start (after obtaining the data)
 
-First run takes a while: it's turning the raw data into the tables everything else depends on.
-After that, `docker compose up` is fast, since it skips anything already built.
+1. Follow [Data sources and setup](docs/DATA_SOURCES.md) to obtain the source files and place them
+   at the paths expected by `preprocessing/preprocess.py`.
+2. Copy `.env.example` to `.env`. Set `NVIDIA_API_KEY` only if you want to use NVIDIA-backed
+   assistant features. Do not commit `.env`.
+3. Start the stack:
 
-Once it's up:
-- Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend API: [http://localhost:8000](http://localhost:8000) (`/health`, `/docs` for the OpenAPI schema)
+   ```bash
+   docker compose up --build
+   ```
 
-> Preprocessing loads some large files into memory and can get killed by Docker Desktop's default
-> memory limit on the very first run. If the `pipeline` service exits with `Killed` in its logs,
-> bump Docker Desktop's memory allocation (Settings → Resources) to 12GB+ and try again — every
-> run after the first is unaffected.
+The first run preprocesses the datasets and builds calibration and optional RAG artifacts.
+The preprocessing step can require substantial memory; allocate at least 12 GB to Docker Desktop
+if it is killed during the first run.
 
-## Manual setup
+When startup completes:
 
-Prefer working outside Docker (notebooks, debugging, faster iteration)? Set up a local environment
-instead.
+- Frontend: <http://localhost:5173>
+- Backend API: <http://localhost:8000> (`/health` and `/docs`)
 
-**Conda (recommended):**
+## Local development
 
 ```bash
 conda env create -f environment.yaml
 conda activate az
+python preprocessing/preprocess.py
 ```
 
-**Pip:**
+The preprocessing command requires all input files described in
+[`preprocessing/preprocess.py`](preprocessing/preprocess.py). The frontend can be developed
+separately using the scripts in `frontend/package.json`; backend services and their requirements
+are under `backend/`.
 
-```bash
-conda create -n az python=3.14
-conda activate az
-pip install -r requirements.txt
-```
+## Evaluation snapshot and limitations
 
-**Jupyter kernel**, if you want to run the notebooks:
+`scoring/resources/estimand_results.json` records a control battery, not a blanket validation
+claim. In that snapshot:
 
-```bash
-python -m ipykernel install --user --name=az --display-name="AstraZeneca"
-```
+- The two known-negative EGFR/KRAS controls are marked `pass: false`.
+- Random-gene-list controls and the shuffled-lineage null are marked as passing.
+- The artifact reports `any_control_passed: true`, which does not mean every control passed.
 
-From there, `python preprocessing/preprocess.py` builds `data/processed/` from `data/raw/` +
-`data/augmented/`, and each backend service can be run standalone (see `backend/main.py` for the
-combined app, or run any `backend/*_service` on its own for its own test suite).
+These results need follow-up before making a broad claim that the ranking is validated. The
+snapshot also depends on local source data that is not included here, so a fresh clone cannot
+reproduce it without first obtaining the inputs.
 
 ## Project structure
 
-A two-line tour of each part of the repo:
+- `preprocessing/` — input cleaning, identifier reconciliation, and derived data generation.
+- `scoring/` — evidence aggregation, ranking, calibration, and score explanations.
+- `rag/` — retrieval, knowledge graph, model-backed narration, and evaluation utilities.
+- `backend/` — FastAPI services for genes, scoring, RAG, data, and research.
+- `frontend/` — React + TypeScript research interface.
+- `validation/` — comparisons against independent published datasets.
+- `eda/` — exploratory notebooks; not part of the runtime pipeline.
+- `deploy/` — container pipeline entrypoint for preprocessing and generated artifacts; not AWS
+  infrastructure-as-code.
 
-**`preprocessing/`** — Turns the raw data drops into the clean, joined tables everything else
-reads from. Handles identity resolution, missingness, and unit scaling so nothing downstream has
-to guess.
+## Data handling
 
-**`scoring/`** — The actual ranking algorithm: desirability scoring per gene/layer, correlation
-weighting, and the calibration that keeps scores comparable across lineages.
-
-**`rag/`** — The AI layer. Narrates a result set in plain English, answers methodology questions,
-searches literature, and answers knowledge-graph queries — every claim grounded in real evidence,
-nothing hallucinated.
-
-**`backend/`** — Five FastAPI services (genes, scoring, RAG, data, research) that run together as
-one process. Each one also works standalone for its own tests.
-
-**`frontend/`** — The React + TypeScript UI researchers actually use: build a query, see the
-ranked results, and open the AI assistant for narration or a literature search.
-
-**`data/`** — Where everything reads from and writes to. Only `raw/` and `augmented/` are checked
-in (via Git LFS); `processed/` and everything else is generated locally or by the Docker pipeline.
-
-**`eda/`** — Exploratory notebooks used to understand the data before any of the above got built.
-Nothing here is imported by the actual pipeline.
-
-**`validation/`** — Cross-checks the pipeline's output against independent published datasets, so
-the ranking isn't just internally consistent but externally sane.
-
-**`deploy/`** — The scripts that make `docker compose up` a one-command setup, running
-preprocessing and calibration automatically before anything else starts.
-
-## Data
-
-`data/` is gitignored except `raw/` and `augmented/`, which ship via Git LFS — everything else
-(`processed/`, the RAG indexes, calibration constants) is regenerable output, built locally by
-`preprocessing/preprocess.py` and friends, or automatically by the Docker pipeline above.
+All data inputs and generated datasets are excluded from Git. Source files remain subject to the
+terms of their respective providers; review the applicable release license before downloading,
+redistributing, or publishing derived data. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).

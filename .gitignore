@@ -1,0 +1,52 @@
+# Local environment and editor files
+__pycache__/
+*.ipynb_checkpoints/
+.pytest_cache/
+.vscode/
+.claude/
+.codex/
+.env
+.env.*
+!.env.example
+.venv/
+.DS_Store
+
+# External and generated data
+data/
+**/data/
+*.parquet
+*.zip
+*.tar.gz
+*.gz
+data-local-sha256.txt
+
+# Generated frontend assets and dependencies
+node_modules/
+**/node_modules/
+frontend/dist/
+dist/
+build/
+
+# Local assistant context
+*CLAUDE.md
+*CODEX.md
+
+# Locally held research papers
+docs/research/algo/papers/
+docs/research/domain/papers/
+docs/research/scoring/papers/
+docs/research/papers/
+
+# Generated calibration artifacts
+scoring/resources/desirability_constants.json
+scoring/resources/desirability_constants_rna_sweep_floor.json
+preprocessing/resources/desirability_constants.json
+
+# Local AWS account records and deployment drafts; may contain account/resource identifiers
+aws_audit*.txt
+aws_remaining_audit*.txt
+aws_deployment_guide*.md
+ecs-trust-policy.json
+secrets-policy.json
+taskdef*.json
+explanation.md
